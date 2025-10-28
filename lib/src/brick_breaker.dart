@@ -7,6 +7,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../audio/audio_controller.dart';
 import 'components/components.dart';
 import 'config.dart';
 import 'records_manager.dart';
@@ -28,6 +29,7 @@ class BrickBreaker extends FlameGame
   final ValueNotifier<bool> isNewRecord = ValueNotifier(false); // Add this line
   final ValueNotifier<int> recordPosition = ValueNotifier(0); // Add this line
   final rand = math.Random();
+  final AudioController audioController = AudioController();
   double get width => size.x;
   double get height => size.y;
 
@@ -37,10 +39,18 @@ class BrickBreaker extends FlameGame
     _playState = playState;
     switch (playState) {
       case PlayState.welcome:
+        audioController.stopMusic();
+        overlays.add(playState.name);
       case PlayState.gameOver:
+        audioController.stopMusic();
+        audioController.playSound('gameOver');
+        overlays.add(playState.name);
       case PlayState.won:
+        audioController.stopMusic();
+        audioController.playSound('win');
         overlays.add(playState.name);
       case PlayState.playing:
+        audioController.startMusic();
         overlays.remove(PlayState.welcome.name);
         overlays.remove(PlayState.gameOver.name);
         overlays.remove(PlayState.won.name);
@@ -50,6 +60,10 @@ class BrickBreaker extends FlameGame
   @override
   FutureOr<void> onLoad() async {
     super.onLoad();
+
+    // Initialize audio controller
+    await audioController.initialize();
+    await audioController.enableAudio();
 
     camera.viewfinder.anchor = Anchor.topLeft;
 
@@ -108,6 +122,15 @@ class BrickBreaker extends FlameGame
     ]);
   } // Drop the debugMode
 
+  // Método público para iniciar el juego desde fuera
+  void handleTap() {
+    if (playState == PlayState.welcome ||
+        playState == PlayState.gameOver ||
+        playState == PlayState.won) {
+      startGame();
+    }
+  }
+
   @override
   KeyEventResult onKeyEvent(
     KeyEvent event,
@@ -149,5 +172,11 @@ class BrickBreaker extends FlameGame
   Future<void> _resetRecordFlags() async {
     isNewRecord.value = false;
     recordPosition.value = 0;
+  }
+
+  @override
+  void onRemove() {
+    audioController.dispose();
+    super.onRemove();
   }
 }
